@@ -316,7 +316,7 @@ pub struct LIBSSH2_USERAUTH_KBDINT_RESPONSE {
     pub length: c_uint,
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, target_os = "wasi"))]
 pub type libssh2_socket_t = c_int;
 #[cfg(all(windows, target_pointer_width = "32"))]
 pub type libssh2_socket_t = u32;
@@ -780,6 +780,17 @@ pub fn init() {
         // On Windows we want to be sure to tell libssh2 to initialize
         // everything, as we're not managing crypto elsewhere ourselves. Also to
         // fix alexcrichton/git2-rs#202
+        assert_eq!(libssh2_init(0), 0);
+    }
+
+    #[cfg(target_os = "wasi")]
+    unsafe fn platform_init() {
+        // wasi: cargo's runtime never invokes SSH-protocol git transport
+        // (sparse + HTTPS handle M2/M4). libssh2 is compile-only here.
+        // We let libssh2 manage its own crypto init (LIBSSH2_INIT_NO_CRYPTO
+        // would require a working openssl_sys::init on wasi which is not
+        // yet in scope) — the call only takes effect if libssh2 functions
+        // are actually invoked, which they are not.
         assert_eq!(libssh2_init(0), 0);
     }
 }
